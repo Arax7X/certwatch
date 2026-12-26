@@ -1,0 +1,20 @@
+name: Certwatch
+description: Fail the job before a TLS certificate expires
+inputs:
+  file:
+    description: File with one host per line
+    default: hosts.txt
+  days:
+    description: Warn below this many days
+    default: "21"
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        # Passed as variables so that input text is never run as shell code.
+        HOSTS: ${{ inputs.file }}
+        DAYS: ${{ inputs.days }}
+      run: |
+        # -I keeps Python from importing files out of the repository being checked.
+        python3 -I -c 'import sys; sys.path.insert(0, sys.argv.pop(1)); from certwatch import main; raise SystemExit(main())' "$GITHUB_ACTION_PATH" --github --file="$HOSTS" --days="$DAYS"
