@@ -1,0 +1,80 @@
+import contextlib
+import io
+import shutil
+import socket
+import ssl
+import subprocess
+import tempfile
+import threading
+import unittest
+from pathlib import Path
+
+import certwatch
+
+
+@unittest.skipUnless(shutil.which("openssl"), "needs the openssl command")
+class Local(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.folder = tempfile.TemporaryDirectory()
+        cls.cert = str(Path(cls.folder.name) / "cert.pem")
+        key = str(Path(cls.folder.name) / "key.pem")
+        subprocess.run(
+            ["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "10",
+             "-subj", "/CN=localhost", "-addext", "subjectAltName=DNS:localhost",
+             "-keyout", key, "-out", cls.cert], check=True, capture_output=True)
+        server = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        server.load_cert_chain(cls.cert, key)
+        cls.listener = socket.create_server(("127.0.0.1", 0))
+        cls.target = f"localhost:{cls.listener.getsockname()[1]}"
+
+        def serve():
+            while True:
+                try:
+                    client, _ = cls.listener.accept()
+                except OSError:
+                    return
+                try:
+                    with server.wrap_socket(client, server_side=True) as tls:
+                        tls.recv(1)
+                except OSError:
+                    pass
+
+        threading.Thread(target=serve, daemon=True).start()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.listener.close()
+        cls.folder.cleanup()
+
+    def probe(self, days):
+        context = ssl.create_default_context(cafile=self.cert)
+        return certwatch.probe(self.target, days, timeout=5, context=context)
+
+    def test_ok_and_expiring(self):
+        self.assertEqual(self.probe(5)["status"], "ok")
+        result = self.probe(30)
+        self.assertEqual(result["status"], "expiring")
+        self.assertIn(result["days_left"], (9, 10))
+
+    def test_untrusted_certificate_is_not_ok(self):
+        self.assertEqual(certwatch.probe(self.target, 5, timeout=5)["status"], "invalid")
+
+
+class Parsing(unittest.TestCase):
+    def test_split(self):
+        self.assertEqual(certwatch.split("https://example.com/x"), ("example.com", 443))
+        self.assertEqual(certwatch.split("example.com:8443"), ("example.com", 8443))
+        self.assertEqual(certwatch.split("[::1]:9"), ("::1", 9))
+        self.assertEqual(certwatch.split("::1"), ("::1", 443))
+        for bad in ("", "a:0", "a:x", "a:70000"):
+            with self.assertRaises(ValueError):
+                certwatch.split(bad)
+
+    def test_no_hosts_is_not_a_pass(self):
+        with contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(certwatch.main([]), 2)
+
+
+if __name__ == "__main__":
+    unittest.main()
