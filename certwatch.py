@@ -1,0 +1,97 @@
+"""Warn before a TLS certificate expires."""
+
+import argparse
+import json
+import socket
+import ssl
+import sys
+import time
+from concurrent.futures import ThreadPoolExecutor
+
+__version__ = "0.1.0"
+
+
+def split(target: str):
+    """'example.com', 'example.com:8443' or '[::1]:443' as (host, port)."""
+    text = target.strip().removeprefix("https://").split("/")[0]
+    if text.startswith("["):
+        host, _, rest = text[1:].partition("]")
+        port = rest.removeprefix(":")
+    elif text.count(":") == 1:
+        host, port = text.split(":")
+    else:
+        host, port = text, ""
+    if not host or (port and not (port.isdigit() and 0 < int(port) < 65536)):
+        raise ValueError(f"not a host or host:port: {target!r}")
+    return host, int(port or 443)
+
+
+def probe(target: str, warn_days: int, timeout: float = 10, context=None, now=None):
+    result = {"target": target, "status": "error", "days_left": None, "detail": ""}
+    try:
+        host, port = split(target)
+        context = context or ssl.create_default_context()
+        with socket.create_connection((host, port), timeout=timeout) as raw:
+            with context.wrap_socket(raw, server_hostname=host) as tls:
+                expires = ssl.cert_time_to_seconds(tls.getpeercert()["notAfter"])
+    except ssl.SSLCertVerificationError as error:
+        result.update(status="invalid", detail=error.verify_message)
+    except (OSError, ValueError, UnicodeError) as error:
+        result["detail"] = str(error) or type(error).__name__
+    else:
+        days = int((expires - (time.time() if now is None else now)) // 86400)
+        result.update(status="expiring" if days < warn_days else "ok", days_left=days,
+                      detail=time.strftime("expires %Y-%m-%d", time.gmtime(expires)))
+    return result
+
+
+def read_list(path):
+    with open(path, encoding="utf-8-sig") as handle:
+        return [line.split("#")[0].strip() for line in handle if line.split("#")[0].strip()]
+
+
+def _annotation(r):
+    text = f"{r['target']}: {r['status']}, {r['detail']}"
+    return "::error title=certwatch::" + text.replace("%", "%25").replace(
+        "\r", "%0D").replace("\n", "%0A")
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(prog="certwatch", description=__doc__)
+    parser.add_argument("--version", action="version", version=__version__)
+    parser.add_argument("targets", nargs="*", help="host or host:port")
+    parser.add_argument("--file", help="file with one host per line, # for comments")
+    parser.add_argument("--days", type=int, default=21, help="warn below this many days")
+    parser.add_argument("--timeout", type=float, default=10)
+    parser.add_argument("--ca-file", help="also trust this CA, for internal services")
+    output = parser.add_mutually_exclusive_group()
+    output.add_argument("--json", action="store_true")
+    output.add_argument("--github", action="store_true", help="GitHub Actions annotations")
+    args = parser.parse_args(argv)
+    try:
+        targets = args.targets + (read_list(args.file) if args.file else [])
+        context = ssl.create_default_context()
+        if args.ca_file:
+            context.load_verify_locations(args.ca_file)
+    except (OSError, UnicodeError) as error:
+        print(f"certwatch: {error}", file=sys.stderr)
+        return 2
+    if not targets:
+        print("certwatch: no hosts given", file=sys.stderr)
+        return 2
+    with ThreadPoolExecutor(max_workers=16) as pool:
+        results = list(pool.map(
+            lambda t: probe(t, args.days, args.timeout, context), targets))
+    if args.json:
+        print(json.dumps(results, indent=2))
+    else:
+        for r in results:
+            if args.github and r["status"] != "ok":
+                print(_annotation(r))
+            else:
+                print(f"{r['status']:8}  {r['target']}  {r['detail']}")
+    return 0 if all(r["status"] == "ok" for r in results) else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
