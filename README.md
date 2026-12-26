@@ -1,0 +1,5 @@
+# Certwatch
+
+Check a list of hosts and warn before their TLS certificates expire, from the command line or on a schedule in GitHub Actions.
+
+**Why I built it:** An expired certificate takes a site down, and it is completely predictable.
