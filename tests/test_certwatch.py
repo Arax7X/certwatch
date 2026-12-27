@@ -135,6 +135,15 @@ class Retries(unittest.TestCase):
             self.assertEqual(certwatch.probe_again(3, "x")["status"], "ok")
             self.assertEqual(probe.call_count, 2)
 
+class OnlyProblems(unittest.TestCase):
+    def test_healthy_hosts_are_hidden_and_exit_stays_zero(self):
+        import contextlib, io, certwatch
+        from unittest import mock
+        ok = {"target": "a.test", "status": "ok", "days_left": 90, "detail": "fine"}
+        with mock.patch.object(certwatch, "probe_again", return_value=ok), contextlib.redirect_stdout(io.StringIO()) as out:
+            code = certwatch.main(["a.test", "--only-problems"])
+        self.assertEqual((code, out.getvalue()), (0, ""))
+
 
 if __name__ == "__main__":
     unittest.main()

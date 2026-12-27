@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `--only-problems` lists only hosts that need attention.
 - `--markdown` prints a table.
 - A host listed twice is checked once.
 - Problems are listed before healthy hosts.

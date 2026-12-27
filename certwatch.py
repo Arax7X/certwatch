@@ -116,6 +116,7 @@ def main(argv=None):
     parser.add_argument("--retries", type=int, default=0,
                         help="try again this often when a host cannot be reached")
     parser.add_argument("--ca-file", help="also trust this CA, for internal services")
+    parser.add_argument("--only-problems", action="store_true", help="list only hosts that are not ok")
     output = parser.add_mutually_exclusive_group()
     output.add_argument("--json", action="store_true")
     output.add_argument("--markdown", action="store_true", help="a table for reports")
@@ -140,6 +141,9 @@ def main(argv=None):
             lambda t: probe_again(args.retries, t, args.days, args.timeout, context), targets))
     results.sort(key=lambda r: (r["status"] == "ok",
                                 float("-inf") if r["days_left"] is None else r["days_left"]))
+    healthy = all(r["status"] == "ok" for r in results)
+    if args.only_problems:
+        results = [r for r in results if r["status"] != "ok"]
     if args.json:
         print(json.dumps(results, indent=2))
     elif args.markdown:
@@ -154,7 +158,7 @@ def main(argv=None):
                 print(_annotation(r))
             else:
                 print(f"{r['status']:8}  {r['target']}  {r['detail']}")
-    return 0 if all(r["status"] == "ok" for r in results) else 1
+    return 0 if healthy else 1
 
 
 if __name__ == "__main__":
