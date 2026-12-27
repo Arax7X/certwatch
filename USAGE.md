@@ -25,7 +25,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: Arax7X/certwatch@v0.1.0
+      - uses: Arax7X/certwatch@v0.1.1
         with:
           file: hosts.txt
           days: 30
