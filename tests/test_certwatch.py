@@ -127,6 +127,14 @@ class Imap(unittest.TestCase):
             with self.assertRaises(OSError):
                 certwatch.starttls_imap(ours)
 
+class Retries(unittest.TestCase):
+    def test_only_errors_are_retried(self):
+        from unittest import mock
+        answers = [{"status": "error"}, {"status": "ok"}, {"status": "ok"}]
+        with mock.patch.object(certwatch, "probe", side_effect=answers) as probe:
+            self.assertEqual(certwatch.probe_again(3, "x")["status"], "ok")
+            self.assertEqual(probe.call_count, 2)
+
 
 if __name__ == "__main__":
     unittest.main()

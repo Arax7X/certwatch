@@ -86,6 +86,15 @@ def probe(target: str, warn_days: int, timeout: float = 10, context=None, now=No
     return result
 
 
+def probe_again(retries, *args):
+    """A certificate that was read is final; only connection errors are retried."""
+    result = probe(*args)
+    while result["status"] == "error" and retries > 0:
+        retries -= 1
+        result = probe(*args)
+    return result
+
+
 def read_list(path):
     with open(path, encoding="utf-8-sig") as handle:
         return [line.split("#")[0].strip() for line in handle if line.split("#")[0].strip()]
@@ -104,6 +113,8 @@ def main(argv=None):
     parser.add_argument("--file", help="file with one host per line, # for comments")
     parser.add_argument("--days", type=int, default=21, help="warn below this many days")
     parser.add_argument("--timeout", type=float, default=10)
+    parser.add_argument("--retries", type=int, default=0,
+                        help="try again this often when a host cannot be reached")
     parser.add_argument("--ca-file", help="also trust this CA, for internal services")
     output = parser.add_mutually_exclusive_group()
     output.add_argument("--json", action="store_true")
@@ -126,7 +137,7 @@ def main(argv=None):
     targets = list(dict.fromkeys(targets))
     with ThreadPoolExecutor(max_workers=16) as pool:
         results = list(pool.map(
-            lambda t: probe(t, args.days, args.timeout, context), targets))
+            lambda t: probe_again(args.retries, t, args.days, args.timeout, context), targets))
     results.sort(key=lambda r: (r["status"] == "ok",
                                 float("-inf") if r["days_left"] is None else r["days_left"]))
     if args.json:
