@@ -117,6 +117,16 @@ class Markdown(unittest.TestCase):
             certwatch.main(["a:0", "--markdown"])
         self.assertIn("| a:0 | error |", out.getvalue())
 
+class Imap(unittest.TestCase):
+    def test_port_and_refusal(self):
+        import socket
+        self.assertEqual(certwatch.split("imap://mail.example.com"), ("mail.example.com", 143))
+        ours, theirs = socket.socketpair()
+        with ours, theirs:
+            theirs.sendall(b"* OK ready\r\na1 NO not here\r\n")
+            with self.assertRaises(OSError):
+                certwatch.starttls_imap(ours)
+
 
 if __name__ == "__main__":
     unittest.main()

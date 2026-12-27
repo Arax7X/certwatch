@@ -14,8 +14,8 @@ __version__ = "0.1.1"
 def split(target: str):
     """'example.com', 'example.com:8443' or '[::1]:443' as (host, port)."""
     text = target.strip()
-    smtp = text.startswith("smtp://")
-    for scheme in ("https://", "http://", "smtp://"):
+    default = {"smtp": 587, "imap": 143}.get(text.partition("://")[0], 443)
+    for scheme in ("https://", "http://", "smtp://", "imap://"):
         text = text.removeprefix(scheme)
     text = text.split("/")[0]
     if text.startswith("["):
@@ -27,7 +27,7 @@ def split(target: str):
         host, port = text, ""
     if not host or (port and not (port.isdigit() and 0 < int(port) < 65536)):
         raise ValueError(f"not a host or host:port: {target!r}")
-    return host, int(port or (587 if smtp else 443))
+    return host, int(port or default)
 
 
 def starttls(sock):
@@ -48,6 +48,21 @@ def starttls(sock):
         reply(b"220")
 
 
+def starttls_imap(sock):
+    """Ask an IMAP server to switch this connection to TLS."""
+    with sock.makefile("rb") as reader:
+        greeting = reader.readline(1000)
+        if not greeting.startswith(b"* OK"):
+            raise OSError(f"mail server said {greeting.decode('ascii', 'replace').strip()!r}")
+        sock.sendall(b"a1 STARTTLS\r\n")
+        while True:
+            line = reader.readline(1000)
+            if line.startswith(b"a1 OK"):
+                return
+            if not line.startswith(b"* "):
+                raise OSError(f"mail server said {line.decode('ascii', 'replace').strip()!r}")
+
+
 def probe(target: str, warn_days: int, timeout: float = 10, context=None, now=None):
     result = {"target": target, "status": "error", "days_left": None, "detail": ""}
     try:
@@ -56,6 +71,8 @@ def probe(target: str, warn_days: int, timeout: float = 10, context=None, now=No
         with socket.create_connection((host, port), timeout=timeout) as raw:
             if target.strip().startswith("smtp://"):
                 starttls(raw)
+            elif target.strip().startswith("imap://"):
+                starttls_imap(raw)
             with context.wrap_socket(raw, server_hostname=host) as tls:
                 expires = ssl.cert_time_to_seconds(tls.getpeercert()["notAfter"])
     except ssl.SSLCertVerificationError as error:
