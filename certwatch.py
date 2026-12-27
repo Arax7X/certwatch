@@ -13,7 +13,11 @@ __version__ = "0.1.1"
 
 def split(target: str):
     """'example.com', 'example.com:8443' or '[::1]:443' as (host, port)."""
-    text = target.strip().removeprefix("https://").removeprefix("http://").split("/")[0]
+    text = target.strip()
+    smtp = text.startswith("smtp://")
+    for scheme in ("https://", "http://", "smtp://"):
+        text = text.removeprefix(scheme)
+    text = text.split("/")[0]
     if text.startswith("["):
         host, _, rest = text[1:].partition("]")
         port = rest.removeprefix(":")
@@ -23,7 +27,25 @@ def split(target: str):
         host, port = text, ""
     if not host or (port and not (port.isdigit() and 0 < int(port) < 65536)):
         raise ValueError(f"not a host or host:port: {target!r}")
-    return host, int(port or 443)
+    return host, int(port or (587 if smtp else 443))
+
+
+def starttls(sock):
+    """Ask an SMTP server to switch this connection to TLS."""
+    with sock.makefile("rb") as reader:
+        def reply(expected):
+            while True:
+                line = reader.readline(1000)
+                if not line.startswith(expected):
+                    raise OSError(f"mail server said {line.decode('ascii', 'replace').strip()!r}")
+                if line[3:4] != b"-":
+                    return
+
+        reply(b"220")
+        sock.sendall(b"EHLO certwatch.invalid\r\n")
+        reply(b"250")
+        sock.sendall(b"STARTTLS\r\n")
+        reply(b"220")
 
 
 def probe(target: str, warn_days: int, timeout: float = 10, context=None, now=None):
@@ -32,6 +54,8 @@ def probe(target: str, warn_days: int, timeout: float = 10, context=None, now=No
         host, port = split(target)
         context = context or ssl.create_default_context()
         with socket.create_connection((host, port), timeout=timeout) as raw:
+            if target.strip().startswith("smtp://"):
+                starttls(raw)
             with context.wrap_socket(raw, server_hostname=host) as tls:
                 expires = ssl.cert_time_to_seconds(tls.getpeercert()["notAfter"])
     except ssl.SSLCertVerificationError as error:

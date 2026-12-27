@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- `smtp://host:port` checks mail servers through STARTTLS.
+
 ## 0.1.1
 
 - `http://` addresses are accepted and bad timeouts are refused

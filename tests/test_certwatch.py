@@ -76,6 +76,27 @@ class Parsing(unittest.TestCase):
         with contextlib.redirect_stderr(io.StringIO()):
             self.assertEqual(certwatch.main([]), 2)
 
+class Smtp(unittest.TestCase):
+    def test_port_and_refusal(self):
+        self.assertEqual(certwatch.split("smtp://mail.example.com"), ("mail.example.com", 587))
+        listener = socket.create_server(("127.0.0.1", 0))
+
+        def serve():
+            client, _ = listener.accept()
+            with client:
+                client.sendall(b"220 hi\r\n")
+                client.recv(100)
+                client.sendall(b"250-hi\r\n250 OK\r\n")
+                client.recv(100)
+                client.sendall(b"454 TLS not available\r\n")
+
+        threading.Thread(target=serve, daemon=True).start()
+        with listener:
+            target = f"smtp://127.0.0.1:{listener.getsockname()[1]}"
+            result = certwatch.probe(target, 5, timeout=5)
+        self.assertEqual(result["status"], "error")
+        self.assertIn("454", result["detail"])
+
 
 if __name__ == "__main__":
     unittest.main()
