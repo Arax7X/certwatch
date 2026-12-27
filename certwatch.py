@@ -105,6 +105,7 @@ def main(argv=None):
     if not targets:
         print("certwatch: no hosts given", file=sys.stderr)
         return 2
+    targets = list(dict.fromkeys(targets))
     with ThreadPoolExecutor(max_workers=16) as pool:
         results = list(pool.map(
             lambda t: probe(t, args.days, args.timeout, context), targets))
