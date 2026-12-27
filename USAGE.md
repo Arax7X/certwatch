@@ -46,3 +46,7 @@ Use `smtp://mail.example.com` (port 587 by default) to check a server that upgra
 ```sh
 certwatch imap://mail.example.com smtp://mail.example.com --retries 2
 ```
+
+## Quiet runs
+
+`--only-problems` prints nothing when every certificate is fine, which suits a daily job.
