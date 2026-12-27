@@ -36,3 +36,7 @@ jobs:
 ```sh
 python -m unittest discover -s tests
 ```
+
+## Mail servers and reports
+
+Use `smtp://mail.example.com` (port 587 by default) to check a server that upgrades with STARTTLS. `--markdown` prints a table for a job summary or a ticket.
