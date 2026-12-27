@@ -97,6 +97,19 @@ class Smtp(unittest.TestCase):
         self.assertEqual(result["status"], "error")
         self.assertIn("454", result["detail"])
 
+class Order(unittest.TestCase):
+    def test_problems_come_before_healthy_hosts(self):
+        out = io.StringIO()
+        fake = lambda target, *rest: {"target": target, "status": target, "days_left": 90,
+                                      "detail": ""}
+        real, certwatch.probe = certwatch.probe, fake
+        try:
+            with contextlib.redirect_stdout(out):
+                certwatch.main(["ok", "expiring"])
+        finally:
+            certwatch.probe = real
+        self.assertLess(out.getvalue().index("expiring"), out.getvalue().index("ok "))
+
 
 if __name__ == "__main__":
     unittest.main()

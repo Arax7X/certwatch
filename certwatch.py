@@ -108,6 +108,8 @@ def main(argv=None):
     with ThreadPoolExecutor(max_workers=16) as pool:
         results = list(pool.map(
             lambda t: probe(t, args.days, args.timeout, context), targets))
+    results.sort(key=lambda r: (r["status"] == "ok",
+                                float("-inf") if r["days_left"] is None else r["days_left"]))
     if args.json:
         print(json.dumps(results, indent=2))
     else:

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Problems are listed before healthy hosts.
 - `smtp://host:port` checks mail servers through STARTTLS.
 
 ## 0.1.1
