@@ -64,6 +64,7 @@ class Local(unittest.TestCase):
 class Parsing(unittest.TestCase):
     def test_split(self):
         self.assertEqual(certwatch.split("https://example.com/x"), ("example.com", 443))
+        self.assertEqual(certwatch.split("http://example.com"), ("example.com", 443))
         self.assertEqual(certwatch.split("example.com:8443"), ("example.com", 8443))
         self.assertEqual(certwatch.split("[::1]:9"), ("::1", 9))
         self.assertEqual(certwatch.split("::1"), ("::1", 443))

@@ -13,7 +13,7 @@ __version__ = "0.1.0"
 
 def split(target: str):
     """'example.com', 'example.com:8443' or '[::1]:443' as (host, port)."""
-    text = target.strip().removeprefix("https://").split("/")[0]
+    text = target.strip().removeprefix("https://").removeprefix("http://").split("/")[0]
     if text.startswith("["):
         host, _, rest = text[1:].partition("]")
         port = rest.removeprefix(":")
@@ -68,6 +68,8 @@ def main(argv=None):
     output.add_argument("--json", action="store_true")
     output.add_argument("--github", action="store_true", help="GitHub Actions annotations")
     args = parser.parse_args(argv)
+    if not 0 < args.timeout <= 600:
+        parser.error("--timeout must be between 0 and 600 seconds")
     try:
         targets = args.targets + (read_list(args.file) if args.file else [])
         context = ssl.create_default_context()
