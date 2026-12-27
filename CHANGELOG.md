@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `--markdown` prints a table.
 - A host listed twice is checked once.
 - Problems are listed before healthy hosts.
 - `smtp://host:port` checks mail servers through STARTTLS.

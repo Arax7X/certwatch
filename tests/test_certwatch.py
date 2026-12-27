@@ -110,6 +110,13 @@ class Order(unittest.TestCase):
             certwatch.probe = real
         self.assertLess(out.getvalue().index("expiring"), out.getvalue().index("ok "))
 
+class Markdown(unittest.TestCase):
+    def test_table(self):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            certwatch.main(["a:0", "--markdown"])
+        self.assertIn("| a:0 | error |", out.getvalue())
+
 
 if __name__ == "__main__":
     unittest.main()

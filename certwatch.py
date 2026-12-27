@@ -90,6 +90,7 @@ def main(argv=None):
     parser.add_argument("--ca-file", help="also trust this CA, for internal services")
     output = parser.add_mutually_exclusive_group()
     output.add_argument("--json", action="store_true")
+    output.add_argument("--markdown", action="store_true", help="a table for reports")
     output.add_argument("--github", action="store_true", help="GitHub Actions annotations")
     args = parser.parse_args(argv)
     if not 0 < args.timeout <= 600:
@@ -113,6 +114,12 @@ def main(argv=None):
                                 float("-inf") if r["days_left"] is None else r["days_left"]))
     if args.json:
         print(json.dumps(results, indent=2))
+    elif args.markdown:
+        print("| Host | Status | Days left | Detail |\n|---|---|---|---|")
+        for r in results:
+            cells = (r["target"], r["status"], r["days_left"], r["detail"])
+            print("| " + " | ".join(
+                "" if c is None else str(c).replace("|", "\\|") for c in cells) + " |")
     else:
         for r in results:
             if args.github and r["status"] != "ok":
