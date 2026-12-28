@@ -145,5 +145,18 @@ class OnlyProblems(unittest.TestCase):
         self.assertEqual((code, out.getvalue()), (0, ""))
 
 
+class Schemes(unittest.TestCase):
+    def test_tls_schemes_reach_the_right_host_and_port(self):
+        import certwatch
+        self.assertEqual(certwatch.split("smtps://mail.test"), ("mail.test", 465))
+        self.assertEqual(certwatch.split("IMAPS://mail.test"), ("mail.test", 993))
+        self.assertEqual(certwatch.split("ldaps://dir.test:3269"), ("dir.test", 3269))
+
+    def test_an_unknown_scheme_is_refused_not_looked_up_as_a_host(self):
+        import certwatch
+        with self.assertRaises(ValueError):
+            certwatch.split("ssh://box.test")
+
+
 if __name__ == "__main__":
     unittest.main()

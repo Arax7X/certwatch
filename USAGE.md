@@ -50,3 +50,8 @@ certwatch imap://mail.example.com smtp://mail.example.com --retries 2
 ## Quiet runs
 
 `--only-problems` prints nothing when every certificate is fine, which suits a daily job.
+
+## Other TLS services
+
+`smtps://`, `imaps://`, `pop3s://`, `ldaps://` and `ftps://` check the usual port of each. An unknown
+scheme is reported as an error.

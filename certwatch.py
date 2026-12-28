@@ -9,14 +9,20 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 
 __version__ = "0.1.1"
+# Scheme to default port. smtp:// and imap:// upgrade with STARTTLS, the rest start in TLS.
+PORTS = {"https": 443, "http": 443, "smtp": 587, "imap": 143,
+         "smtps": 465, "imaps": 993, "pop3s": 995, "ldaps": 636, "ftps": 990}
 
 
 def split(target: str):
     """'example.com', 'example.com:8443' or '[::1]:443' as (host, port)."""
     text = target.strip()
-    default = {"smtp": 587, "imap": 143}.get(text.partition("://")[0], 443)
-    for scheme in ("https://", "http://", "smtp://", "imap://"):
-        text = text.removeprefix(scheme)
+    default = 443
+    scheme, found, rest = text.partition("://")
+    if found:
+        if scheme.lower() not in PORTS:
+            raise ValueError(f"unknown scheme {scheme}:// in {target!r}")
+        default, text = PORTS[scheme.lower()], rest
     text = text.split("/")[0]
     if text.startswith("["):
         host, _, rest = text[1:].partition("]")
@@ -69,9 +75,9 @@ def probe(target: str, warn_days: int, timeout: float = 10, context=None, now=No
         host, port = split(target)
         context = context or ssl.create_default_context()
         with socket.create_connection((host, port), timeout=timeout) as raw:
-            if target.strip().startswith("smtp://"):
+            if target.strip().lower().startswith("smtp://"):
                 starttls(raw)
-            elif target.strip().startswith("imap://"):
+            elif target.strip().lower().startswith("imap://"):
                 starttls_imap(raw)
             with context.wrap_socket(raw, server_hostname=host) as tls:
                 expires = ssl.cert_time_to_seconds(tls.getpeercert()["notAfter"])
