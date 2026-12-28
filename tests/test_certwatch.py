@@ -158,5 +158,15 @@ class Schemes(unittest.TestCase):
             certwatch.split("ssh://box.test")
 
 
+class QuietMarkdown(unittest.TestCase):
+    def test_no_empty_table_when_all_is_well(self):
+        import contextlib, io, certwatch
+        from unittest import mock
+        ok = {"target": "a.test", "status": "ok", "days_left": 90, "detail": "fine"}
+        with mock.patch.object(certwatch, "probe_again", return_value=ok), contextlib.redirect_stdout(io.StringIO()) as out:
+            certwatch.main(["a.test", "--only-problems", "--markdown"])
+        self.assertEqual(out.getvalue(), "")
+
+
 if __name__ == "__main__":
     unittest.main()

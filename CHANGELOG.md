@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `--only-problems --markdown` prints nothing instead of an empty table when all is well.
 - `smtps://`, `imaps://`, `ldaps://` and similar addresses work; before, `smtps://host` looked up a host called `smtps`.
 - `--only-problems` lists only hosts that need attention.
 - `--markdown` prints a table.

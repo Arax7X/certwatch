@@ -152,13 +152,13 @@ def main(argv=None):
         results = [r for r in results if r["status"] != "ok"]
     if args.json:
         print(json.dumps(results, indent=2))
-    elif args.markdown:
+    elif args.markdown and (results or not args.only_problems):
         print("| Host | Status | Days left | Detail |\n|---|---|---|---|")
         for r in results:
             cells = (r["target"], r["status"], r["days_left"], r["detail"])
             print("| " + " | ".join(
                 "" if c is None else str(c).replace("|", "\\|") for c in cells) + " |")
-    else:
+    elif not args.markdown:
         for r in results:
             if args.github and r["status"] != "ok":
                 print(_annotation(r))
