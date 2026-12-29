@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import re
 import socket
 import ssl
 import sys
@@ -21,9 +22,10 @@ def split(target: str):
     scheme, found, rest = text.partition("://")
     if found:
         if scheme.lower() not in PORTS:
-            raise ValueError(f"unknown scheme {scheme}:// in {target!r}")
+            raise ValueError(f"unknown scheme {scheme}:// in {redact(target)!r}")
         default, text = PORTS[scheme.lower()], rest
-    text = text.split("/")[0]
+    # Keep the host: drop path, query, fragment and any user name or password.
+    text = re.split(r"[/?#]", text, maxsplit=1)[0].rpartition("@")[2]
     if text.startswith("["):
         host, _, rest = text[1:].partition("]")
         port = rest.removeprefix(":")
@@ -32,7 +34,7 @@ def split(target: str):
     else:
         host, port = text, ""
     if not host or (port and not (port.isdigit() and 0 < int(port) < 65536)):
-        raise ValueError(f"not a host or host:port: {target!r}")
+        raise ValueError(f"not a host or host:port: {redact(target)!r}")
     return host, int(port or default)
 
 
@@ -69,8 +71,13 @@ def starttls_imap(sock):
                 raise OSError(f"mail server said {line.decode('ascii', 'replace').strip()!r}")
 
 
+def redact(target: str):
+    """A pasted URL may carry a password, which must not reach logs or reports."""
+    return re.sub(r"^([^/?#]*://)?[^/?#]*@", r"\1", target.strip())
+
+
 def probe(target: str, warn_days: int, timeout: float = 10, context=None, now=None):
-    result = {"target": target, "status": "error", "days_left": None, "detail": ""}
+    result = {"target": redact(target), "status": "error", "days_left": None, "detail": ""}
     try:
         host, port = split(target)
         context = context or ssl.create_default_context()
