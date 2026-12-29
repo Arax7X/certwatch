@@ -12,3 +12,11 @@ class Urls(unittest.TestCase):
         result = certwatch.probe("gopher://bob:s3cret@example.com", 21)
         self.assertNotIn("s3cret", str(result))
         self.assertEqual(result["target"], "gopher://example.com")
+
+    def test_an_unencoded_password_is_not_shown(self):
+        for target in ("https://admin:fa/ke@example.com", "admin:fa#ke@example.com",
+                       "https://admin:fa?ke@example.com/x"):
+            self.assertNotIn("fa", certwatch.redact(target), target)
+            self.assertEqual(certwatch.split(target), ("example.com", 443))
+        for target in ("example.com:8443/a@b", "[::1]:443/a@b", "https://example.com/a@b"):
+            self.assertEqual(certwatch.redact(target), target)

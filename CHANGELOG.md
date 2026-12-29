@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- A pasted password with `/`, `?` or `#` in it is no longer printed.
 - URLs with a query or a user name are understood, and a password in a URL is never printed.
 - `--only-problems --markdown` prints nothing instead of an empty table when all is well.
 - `smtps://`, `imaps://`, `ldaps://` and similar addresses work; before, `smtps://host` looked up a host called `smtps`.

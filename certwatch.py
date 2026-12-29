@@ -17,7 +17,7 @@ PORTS = {"https": 443, "http": 443, "smtp": 587, "imap": 143,
 
 def split(target: str):
     """'example.com', 'example.com:8443' or '[::1]:443' as (host, port)."""
-    text = target.strip()
+    text = redact(target)
     default = 443
     scheme, found, rest = text.partition("://")
     if found:
@@ -73,7 +73,9 @@ def starttls_imap(sock):
 
 def redact(target: str):
     """A pasted URL may carry a password, which must not reach logs or reports."""
-    return re.sub(r"^([^/?#]*://)?[^/?#]*@", r"\1", target.strip())
+    # A password with / ? or # typed as is: "user:pa#ss@host" has no port after the colon.
+    text = re.sub(r"^([^/?#]*://)?[^/?#@\[]*:(?![0-9]*[/?#])[^/?#@]*[/?#].*@", r"\1", target.strip())
+    return re.sub(r"^([^/?#]*://)?[^/?#]*@", r"\1", text)
 
 
 def probe(target: str, warn_days: int, timeout: float = 10, context=None, now=None):
