@@ -55,3 +55,7 @@ certwatch imap://mail.example.com smtp://mail.example.com --retries 2
 
 `smtps://`, `imaps://`, `pop3s://`, `ldaps://` and `ftps://` check the usual port of each. An unknown
 scheme is reported as an error.
+
+## Spreadsheet export
+
+`--csv > certificates.csv` gives an overview of every host that opens in Excel.

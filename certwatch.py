@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import csv
 import re
 import socket
 import ssl
@@ -121,6 +122,20 @@ def _annotation(r):
         "\r", "%0D").replace("\n", "%0A")
 
 
+def safe_cell(value):
+    """Excel runs a cell that starts with = + - or @ as a formula, so text is quoted."""
+    text = "" if value is None else str(value)
+    if text[:1] in ("=", "+", "-", "@", "\t", "\r") and not re.fullmatch(r"-?\d+(\.\d+)?", text):
+        return "'" + text
+    return text
+
+
+def write_csv(header, rows):
+    writer = csv.writer(sys.stdout, lineterminator="\n")
+    writer.writerow(header)
+    writer.writerows([safe_cell(value) for value in row] for row in rows)
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="certwatch", description=__doc__)
     parser.add_argument("--version", action="version", version=__version__)
@@ -134,6 +149,7 @@ def main(argv=None):
     parser.add_argument("--only-problems", action="store_true", help="list only hosts that are not ok")
     output = parser.add_mutually_exclusive_group()
     output.add_argument("--json", action="store_true")
+    output.add_argument("--csv", action="store_true", help="for spreadsheets")
     output.add_argument("--markdown", action="store_true", help="a table for reports")
     output.add_argument("--github", action="store_true", help="GitHub Actions annotations")
     args = parser.parse_args(argv)
@@ -161,6 +177,9 @@ def main(argv=None):
         results = [r for r in results if r["status"] != "ok"]
     if args.json:
         print(json.dumps(results, indent=2))
+    elif args.csv:
+        write_csv(["host", "status", "days_left", "detail"],
+                  [(r["target"], r["status"], r["days_left"], r["detail"]) for r in results])
     elif args.markdown and (results or not args.only_problems):
         print("| Host | Status | Days left | Detail |\n|---|---|---|---|")
         for r in results:
