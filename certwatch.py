@@ -6,14 +6,16 @@ import csv
 import re
 import socket
 import ssl
+import struct
 import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
 
 __version__ = "0.1.1"
-# Scheme to default port. smtp:// and imap:// upgrade with STARTTLS, the rest start in TLS.
+# Scheme to default port. smtp://, imap:// and postgres:// upgrade to TLS, the rest start in it.
 PORTS = {"https": 443, "http": 443, "smtp": 587, "imap": 143,
-         "smtps": 465, "imaps": 993, "pop3s": 995, "ldaps": 636, "ftps": 990}
+         "smtps": 465, "imaps": 993, "pop3s": 995, "ldaps": 636, "ftps": 990,
+         "postgres": 5432, "postgresql": 5432}
 
 
 def split(target: str):
@@ -72,6 +74,13 @@ def starttls_imap(sock):
                 raise OSError(f"mail server said {line.decode('ascii', 'replace').strip()!r}")
 
 
+def starttls_postgres(sock):
+    """Send PostgreSQL's SSLRequest; the server answers with one letter, S for yes."""
+    sock.sendall(struct.pack("!II", 8, 80877103))
+    if sock.recv(1) != b"S":
+        raise OSError("the database server did not offer TLS")
+
+
 def redact(target: str):
     """A pasted URL may carry a password, which must not reach logs or reports."""
     # A password with / ? or # typed as is: "user:pa#ss@host" has no port after the colon.
@@ -89,6 +98,8 @@ def probe(target: str, warn_days: int, timeout: float = 10, context=None, now=No
                 starttls(raw)
             elif target.strip().lower().startswith("imap://"):
                 starttls_imap(raw)
+            elif target.strip().lower().startswith(("postgres://", "postgresql://")):
+                starttls_postgres(raw)
             with context.wrap_socket(raw, server_hostname=host) as tls:
                 expires = ssl.cert_time_to_seconds(tls.getpeercert()["notAfter"])
     except ssl.SSLCertVerificationError as error:

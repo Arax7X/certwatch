@@ -76,6 +76,21 @@ class Parsing(unittest.TestCase):
         with contextlib.redirect_stderr(io.StringIO()):
             self.assertEqual(certwatch.main([]), 2)
 
+class Postgres(unittest.TestCase):
+    def test_asks_for_tls(self):
+        self.assertEqual(certwatch.split("postgres://bob:pw@db.invalid/app"), ("db.invalid", 5432))
+        for answer in (b"S", b"N"):
+            ours, theirs = socket.socketpair()
+            with ours, theirs:
+                theirs.sendall(answer)
+                if answer == b"S":
+                    certwatch.starttls_postgres(ours)
+                else:
+                    with self.assertRaises(OSError):
+                        certwatch.starttls_postgres(ours)
+                self.assertEqual(theirs.recv(8), bytes.fromhex("0000000804d2162f"))
+
+
 class Smtp(unittest.TestCase):
     def test_port_and_refusal(self):
         self.assertEqual(certwatch.split("smtp://mail.example.com"), ("mail.example.com", 587))

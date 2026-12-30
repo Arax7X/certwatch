@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `postgres://host` checks the certificate of a PostgreSQL server (port 5432 by default).
 - A password with `#` in a hosts file is no longer cut in half and partly printed. A comment now needs a space before the `#`, unless it starts the line.
 - `--csv` exports the results for spreadsheets.
 - A pasted password with `/`, `?` or `#` in it is no longer printed.
