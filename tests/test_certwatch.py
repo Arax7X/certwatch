@@ -8,6 +8,7 @@ import tempfile
 import threading
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import certwatch
 
@@ -89,6 +90,25 @@ class Postgres(unittest.TestCase):
                     with self.assertRaises(OSError):
                         certwatch.starttls_postgres(ours)
                 self.assertEqual(theirs.recv(8), bytes.fromhex("0000000804d2162f"))
+
+
+class AllAddresses(unittest.TestCase):
+    def test_each_address_is_checked_and_named(self):
+        def lookup(host, port, **kwargs):
+            return [(0, 0, 0, "", (ip, port)) for ip in ("192.0.2.1", "192.0.2.2", "192.0.2.1")]
+
+        asked = []
+
+        def connect(address, timeout):
+            asked.append(address)
+            raise OSError("refused")
+
+        out = io.StringIO()
+        with mock.patch("socket.getaddrinfo", lookup), \
+                mock.patch("socket.create_connection", connect), contextlib.redirect_stdout(out):
+            self.assertEqual(certwatch.main(["--all-addresses", "www.invalid"]), 1)
+        self.assertEqual(sorted(asked), [("192.0.2.1", 443), ("192.0.2.2", 443)])
+        self.assertIn("www.invalid (192.0.2.2)", out.getvalue())
 
 
 class Smtp(unittest.TestCase):

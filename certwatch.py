@@ -88,12 +88,13 @@ def redact(target: str):
     return re.sub(r"^([^/?#]*://)?[^/?#]*@", r"\1", text)
 
 
-def probe(target: str, warn_days: int, timeout: float = 10, context=None, now=None):
+def probe(target: str, warn_days: int, timeout: float = 10, context=None, now=None,
+          address=None):
     result = {"target": redact(target), "status": "error", "days_left": None, "detail": ""}
     try:
         host, port = split(target)
         context = context or ssl.create_default_context()
-        with socket.create_connection((host, port), timeout=timeout) as raw:
+        with socket.create_connection((address or host, port), timeout=timeout) as raw:
             if target.strip().lower().startswith("smtp://"):
                 starttls(raw)
             elif target.strip().lower().startswith("imap://"):
@@ -110,16 +111,41 @@ def probe(target: str, warn_days: int, timeout: float = 10, context=None, now=No
         days = int((expires - (time.time() if now is None else now)) // 86400)
         result.update(status="expiring" if days < warn_days else "ok", days_left=days,
                       detail=time.strftime("expires %Y-%m-%d", time.gmtime(expires)))
+    finally:
+        if address:
+            result["target"] += f" ({address})"
     return result
 
 
-def probe_again(retries, *args):
+def probe_again(retries, *args, **kwargs):
     """A certificate that was read is final; only connection errors are retried."""
-    result = probe(*args)
+    result = probe(*args, **kwargs)
     while result["status"] == "error" and retries > 0:
         retries -= 1
-        result = probe(*args)
+        result = probe(*args, **kwargs)
     return result
+
+
+def addresses(target: str):
+    """Every address behind a name, or [None] to let the normal check report the problem."""
+    try:
+        host, port = split(target)
+        found = socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)
+    except (OSError, ValueError, UnicodeError):
+        return [None]
+    return list(dict.fromkeys(entry[4][0] for entry in found)) or [None]
+
+
+def reachable(address):
+    """False when this machine has no route there at all, as with IPv6 on an IPv4-only runner."""
+    if address is None or ":" not in address:
+        return True
+    try:
+        with socket.socket(socket.AF_INET6, socket.SOCK_DGRAM) as probe_socket:
+            probe_socket.connect((address, 9))  # Sends nothing; only looks up a route.
+    except OSError:
+        return False
+    return True
 
 
 def read_list(path):
@@ -160,6 +186,8 @@ def main(argv=None):
                         help="try again this often when a host cannot be reached")
     parser.add_argument("--ca-file", help="also trust this CA, for internal services")
     parser.add_argument("--only-problems", action="store_true", help="list only hosts that are not ok")
+    parser.add_argument("--all-addresses", action="store_true",
+                        help="check every server behind a name, not only the first that answers")
     output = parser.add_mutually_exclusive_group()
     output.add_argument("--json", action="store_true")
     output.add_argument("--csv", action="store_true", help="for spreadsheets")
@@ -181,8 +209,15 @@ def main(argv=None):
         return 2
     targets = list(dict.fromkeys(targets))
     with ThreadPoolExecutor(max_workers=16) as pool:
+        checks = [(t, None) for t in targets]
+        if args.all_addresses:
+            checks = []
+            for target, found in zip(targets, pool.map(addresses, targets)):
+                # An address family without a route is skipped, unless it is all there is.
+                checks += [(target, a) for a in [a for a in found if reachable(a)] or found]
         results = list(pool.map(
-            lambda t: probe_again(args.retries, t, args.days, args.timeout, context), targets))
+            lambda c: probe_again(args.retries, c[0], args.days, args.timeout, context,
+                                  **({"address": c[1]} if c[1] else {})), checks))
     results.sort(key=lambda r: (r["status"] == "ok",
                                 float("-inf") if r["days_left"] is None else r["days_left"]))
     healthy = all(r["status"] == "ok" for r in results)

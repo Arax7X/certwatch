@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `--all-addresses` checks every server behind a name and lists each one with its IP address.
 - `postgres://host` checks the certificate of a PostgreSQL server (port 5432 by default).
 - A password with `#` in a hosts file is no longer cut in half and partly printed. A comment now needs a space before the `#`, unless it starts the line.
 - `--csv` exports the results for spreadsheets.

@@ -61,6 +61,11 @@ scheme is reported as an error.
 `postgres://db.example.com` checks a PostgreSQL server, which switches to TLS after connecting.
 A connection string can be pasted as it is; its password is never printed.
 
+## Several servers behind one name
+
+`--all-addresses` checks each IP address a name resolves to, so one server with an old
+certificate is not hidden by the others. IPv6 addresses are skipped on a machine without IPv6.
+
 ## Spreadsheet export
 
 `--csv > certificates.csv` gives an overview of every host that opens in Excel.
