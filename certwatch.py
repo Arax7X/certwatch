@@ -113,7 +113,9 @@ def probe_again(retries, *args):
 
 def read_list(path):
     with open(path, encoding="utf-8-sig") as handle:
-        return [line.split("#")[0].strip() for line in handle if line.split("#")[0].strip()]
+        # A comment starts the line or follows a space; "pa#ss" in an address is not one.
+        lines = [re.sub(r"(^|\s)#.*", "", line).strip() for line in handle]
+    return [line for line in lines if line]
 
 
 def _annotation(r):

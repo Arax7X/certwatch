@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- A password with `#` in a hosts file is no longer cut in half and partly printed. A comment now needs a space before the `#`, unless it starts the line.
 - `--csv` exports the results for spreadsheets.
 - A pasted password with `/`, `?` or `#` in it is no longer printed.
 - URLs with a query or a user name are understood, and a password in a URL is never printed.
