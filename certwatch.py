@@ -95,9 +95,11 @@ def probe(target: str, warn_days: int, timeout: float = 10, context=None, now=No
         host, port = split(target)
         context = context or ssl.create_default_context()
         with socket.create_connection((address or host, port), timeout=timeout) as raw:
-            if target.strip().lower().startswith("smtp://"):
+            # Ports 465 and 993 talk TLS from the first byte, whatever the address says.
+            upgrade = port not in (465, 993)
+            if upgrade and target.strip().lower().startswith("smtp://"):
                 starttls(raw)
-            elif target.strip().lower().startswith("imap://"):
+            elif upgrade and target.strip().lower().startswith("imap://"):
                 starttls_imap(raw)
             elif target.strip().lower().startswith(("postgres://", "postgresql://")):
                 starttls_postgres(raw)
