@@ -103,7 +103,7 @@ def probe(target: str, warn_days: int, timeout: float = 10, context=None, now=No
                 starttls_imap(raw)
             elif target.strip().lower().startswith(("postgres://", "postgresql://")):
                 starttls_postgres(raw)
-            with context.wrap_socket(raw, server_hostname=host) as tls:
+            with context.wrap_socket(raw, server_hostname=host.rstrip(".")) as tls:
                 expires = ssl.cert_time_to_seconds(tls.getpeercert()["notAfter"])
     except ssl.SSLCertVerificationError as error:
         result.update(status="invalid", detail=error.verify_message)
