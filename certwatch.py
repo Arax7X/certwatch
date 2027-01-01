@@ -128,8 +128,10 @@ def first_expiry(tls):
 
 def _reason(error):
     """The error in words; OpenSSL calls a plain-text answer a "wrong version number"."""
-    if getattr(error, "reason", None) in ("WRONG_VERSION_NUMBER", "RECORD_LAYER_FAILURE",
-                                          "UNKNOWN_PROTOCOL", "PACKET_LENGTH_TOO_LONG"):
+    # Python 3.10 with OpenSSL 3 has the words only in the message, not in error.reason.
+    if isinstance(error, ssl.SSLError) and re.search(
+            r"wrong[ _]version[ _]number|record[ _]layer[ _]failure|unknown[ _]protocol"
+            r"|packet[ _]length[ _]too[ _]long", str(error), re.IGNORECASE):
         return "the server does not speak TLS on this port"
     text = re.sub(r"^_ssl\.c:\d+: | \(_ssl\.c:\d+\)$", "", str(error))
     return text or type(error).__name__

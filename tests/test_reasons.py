@@ -1,4 +1,5 @@
 import socket
+import ssl
 import threading
 import unittest
 
@@ -23,6 +24,12 @@ class Reasons(unittest.TestCase):
         result = answer(b"HTTP/1.1 400 Bad Request\r\n\r\n")
         self.assertEqual(result["status"], "error")
         self.assertEqual(result["detail"], "the server does not speak TLS on this port")
+
+    def test_either_way_openssl_words_it(self):
+        for message in ("[SSL] record layer failure (_ssl.c:1007)",
+                        "[SSL: WRONG_VERSION_NUMBER] wrong version number (_ssl.c:1035)"):
+            self.assertEqual(certwatch._reason(ssl.SSLError(1, message)),
+                             "the server does not speak TLS on this port")
 
     def test_a_mail_server_that_hangs_up(self):
         for scheme in ("smtp://", "imap://"):
