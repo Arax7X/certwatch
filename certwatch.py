@@ -89,6 +89,24 @@ def redact(target: str):
     return re.sub(r"^([^/?#]*://)?[^/?#]*@", r"\1", text)
 
 
+def first_expiry(tls):
+    """(seconds, name) of the certificate in the chain that runs out first.
+
+    The name is None for the server's own certificate. One further up that expires
+    sooner breaks the connection just the same.
+    """
+    soonest = ssl.cert_time_to_seconds(tls.getpeercert()["notAfter"]), None
+    # Python has no public way to read the chain before 3.13, and none to read its dates.
+    chain = getattr(getattr(tls, "_sslobj", None), "get_verified_chain", lambda: [])() or []
+    for certificate in list(chain)[1:]:
+        info = certificate.get_info()
+        expires = ssl.cert_time_to_seconds(info["notAfter"])
+        if expires < soonest[0]:
+            names = dict(pair for part in info.get("subject", ()) for pair in part)
+            soonest = expires, names.get("commonName") or names.get("organizationName") or "unnamed"
+    return soonest
+
+
 def probe(target: str, warn_days: int, timeout: float = 10, context=None, now=None,
           address=None):
     result = {"target": redact(target), "status": "error", "days_left": None, "detail": ""}
@@ -105,7 +123,7 @@ def probe(target: str, warn_days: int, timeout: float = 10, context=None, now=No
             elif target.strip().lower().startswith(("postgres://", "postgresql://")):
                 starttls_postgres(raw)
             with context.wrap_socket(raw, server_hostname=host.rstrip(".")) as tls:
-                expires = ssl.cert_time_to_seconds(tls.getpeercert()["notAfter"])
+                expires, issuer = first_expiry(tls)
     except ssl.SSLCertVerificationError as error:
         result.update(status="invalid", detail=error.verify_message)
     except (OSError, ValueError, UnicodeError) as error:
@@ -113,7 +131,8 @@ def probe(target: str, warn_days: int, timeout: float = 10, context=None, now=No
     else:
         days = int((expires - (time.time() if now is None else now)) // 86400)
         result.update(status="expiring" if days < warn_days else "ok", days_left=days,
-                      detail=time.strftime("expires %Y-%m-%d", time.gmtime(expires)))
+                      detail=time.strftime("expires %Y-%m-%d", time.gmtime(expires))
+                      + (f" (issuer certificate {issuer})" if issuer else ""))
     finally:
         if address:
             result["target"] += f" ({address})"

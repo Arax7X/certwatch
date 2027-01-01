@@ -8,6 +8,8 @@ certwatch example.com api.example.com:8443
 certwatch --file hosts.txt --days 30
 ```
 
+The date shown is the first one to run out in the chain, and an issuer's certificate is named.
+
 Exit code 1 means a certificate is expiring, invalid or could not be checked. `--ca-file`
 trusts an internal CA, `--json` prints a report.
 
