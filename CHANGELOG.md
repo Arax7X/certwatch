@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Cutting the output short, as with `| head`, no longer ends in an error.
 - A host written with a final dot, as in `example.com.`, is no longer reported as a certificate name mismatch.
 - `--all-addresses` checks every server behind a name and lists each one with its IP address.
 - `postgres://host` checks the certificate of a PostgreSQL server (port 5432 by default).

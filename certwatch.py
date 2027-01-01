@@ -3,6 +3,7 @@
 import argparse
 import json
 import csv
+import os
 import re
 import socket
 import ssl
@@ -245,5 +246,17 @@ def main(argv=None):
     return 0 if healthy else 1
 
 
+def run():
+    """main(), but quiet when the reader of a pipe stops early, as `head` does."""
+    try:
+        code = main()
+        sys.stdout.flush()
+        return code
+    except BrokenPipeError:
+        # Send what is still buffered nowhere, so that exiting stays quiet too.
+        os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
+        return 141
+
+
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(run())
