@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- A port without TLS, and a mail server that hangs up, are described in plain words.
 - Redirected output on Windows no longer crashes on names with letters outside its codepage.
 - Cutting the output short, as with `| head`, no longer ends in an error.
 - An intermediate or root certificate that expires before the server's own is warned about.

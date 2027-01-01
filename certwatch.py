@@ -48,6 +48,8 @@ def starttls(sock):
         def reply(expected):
             while True:
                 line = reader.readline(1000)
+                if not line:
+                    raise OSError("the mail server closed the connection")
                 if not line.startswith(expected):
                     raise OSError(f"mail server said {line.decode('ascii', 'replace').strip()!r}")
                 if line[3:4] != b"-":
@@ -64,6 +66,8 @@ def starttls_imap(sock):
     """Ask an IMAP server to switch this connection to TLS."""
     with sock.makefile("rb") as reader:
         greeting = reader.readline(1000)
+        if not greeting:
+            raise OSError("the mail server closed the connection")
         if not greeting.startswith(b"* OK"):
             raise OSError(f"mail server said {greeting.decode('ascii', 'replace').strip()!r}")
         sock.sendall(b"a1 STARTTLS\r\n")
@@ -107,6 +111,15 @@ def first_expiry(tls):
     return soonest
 
 
+def _reason(error):
+    """The error in words; OpenSSL calls a plain-text answer a "wrong version number"."""
+    if getattr(error, "reason", None) in ("WRONG_VERSION_NUMBER", "RECORD_LAYER_FAILURE",
+                                          "UNKNOWN_PROTOCOL", "PACKET_LENGTH_TOO_LONG"):
+        return "the server does not speak TLS on this port"
+    text = re.sub(r"^_ssl\.c:\d+: | \(_ssl\.c:\d+\)$", "", str(error))
+    return text or type(error).__name__
+
+
 def probe(target: str, warn_days: int, timeout: float = 10, context=None, now=None,
           address=None):
     result = {"target": redact(target), "status": "error", "days_left": None, "detail": ""}
@@ -127,7 +140,7 @@ def probe(target: str, warn_days: int, timeout: float = 10, context=None, now=No
     except ssl.SSLCertVerificationError as error:
         result.update(status="invalid", detail=error.verify_message)
     except (OSError, ValueError, UnicodeError) as error:
-        result["detail"] = str(error) or type(error).__name__
+        result["detail"] = _reason(error)
     else:
         days = int((expires - (time.time() if now is None else now)) // 86400)
         result.update(status="expiring" if days < warn_days else "ok", days_left=days,
