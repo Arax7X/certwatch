@@ -13,8 +13,8 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 
 __version__ = "0.1.1"
-# Scheme to default port. smtp://, imap:// and postgres:// upgrade to TLS, the rest start in it.
-PORTS = {"https": 443, "http": 443, "smtp": 587, "imap": 143,
+# Scheme to default port. smtp://, imap://, pop3:// and postgres:// upgrade to TLS, the rest start in it.
+PORTS = {"https": 443, "http": 443, "smtp": 587, "imap": 143, "pop3": 110,
          "smtps": 465, "imaps": 993, "pop3s": 995, "ldaps": 636, "ftps": 990,
          "postgres": 5432, "postgresql": 5432}
 
@@ -79,6 +79,21 @@ def starttls_imap(sock):
                 raise OSError(f"mail server said {line.decode('ascii', 'replace').strip()!r}")
 
 
+def starttls_pop3(sock):
+    """Ask a POP3 server to switch this connection to TLS."""
+    with sock.makefile("rb") as reader:
+        def reply():
+            line = reader.readline(1000)
+            if not line:
+                raise OSError("the mail server closed the connection")
+            if not line.startswith(b"+OK"):
+                raise OSError(f"mail server said {line.decode('ascii', 'replace').strip()!r}")
+
+        reply()
+        sock.sendall(b"STLS\r\n")
+        reply()
+
+
 def starttls_postgres(sock):
     """Send PostgreSQL's SSLRequest; the server answers with one letter, S for yes."""
     sock.sendall(struct.pack("!II", 8, 80877103))
@@ -127,12 +142,14 @@ def probe(target: str, warn_days: int, timeout: float = 10, context=None, now=No
         host, port = split(target)
         context = context or ssl.create_default_context()
         with socket.create_connection((address or host, port), timeout=timeout) as raw:
-            # Ports 465 and 993 talk TLS from the first byte, whatever the address says.
-            upgrade = port not in (465, 993)
+            # Ports 465, 993 and 995 talk TLS from the first byte, whatever the address says.
+            upgrade = port not in (465, 993, 995)
             if upgrade and target.strip().lower().startswith("smtp://"):
                 starttls(raw)
             elif upgrade and target.strip().lower().startswith("imap://"):
                 starttls_imap(raw)
+            elif upgrade and target.strip().lower().startswith("pop3://"):
+                starttls_pop3(raw)
             elif target.strip().lower().startswith(("postgres://", "postgresql://")):
                 starttls_postgres(raw)
             with context.wrap_socket(raw, server_hostname=host.rstrip(".")) as tls:
