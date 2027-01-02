@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `--prometheus` prints metrics for monitoring.
 - `--ics` writes the expiry dates as calendar events.
 - `ftp://host` checks an FTP server that switches to TLS with `AUTH TLS` (port 21).
 - `pop3://host` checks a mail server that switches to TLS with STLS (port 110).
