@@ -245,6 +245,25 @@ def safe_cell(value):
     return text
 
 
+def calendar(results, stamp):
+    """An iCalendar file with each expiry date and a reminder two weeks before."""
+    def escape(text):
+        return text.replace("\\", "\\\\").replace(";", "\\;").replace(",", "\\,").replace("\n", " ")
+
+    lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//certwatch//EN"]
+    for r in results:
+        found = re.match(r"expires (\d{4})-(\d{2})-(\d{2})", r["detail"])
+        if not found:
+            continue
+        title = escape(f"Certificate expires: {r['target']}")
+        uid = re.sub(r"[^A-Za-z0-9.-]", "-", r["target"])
+        lines += ["BEGIN:VEVENT", f"UID:{uid}@certwatch.invalid", f"DTSTAMP:{stamp}",
+                  f"DTSTART;VALUE=DATE:{''.join(found.groups())}", f"SUMMARY:{title}",
+                  "BEGIN:VALARM", "TRIGGER:-P14D", "ACTION:DISPLAY", f"DESCRIPTION:{title}", "END:VALARM",
+                  "END:VEVENT"]
+    return "\r\n".join(lines + ["END:VCALENDAR"]) + "\r\n"
+
+
 def write_csv(header, rows):
     writer = csv.writer(sys.stdout, lineterminator="\n")
     writer.writerow(header)
@@ -267,6 +286,7 @@ def main(argv=None):
     output = parser.add_mutually_exclusive_group()
     output.add_argument("--json", action="store_true")
     output.add_argument("--csv", action="store_true", help="for spreadsheets")
+    output.add_argument("--ics", action="store_true", help="expiry dates to put in a calendar")
     output.add_argument("--markdown", action="store_true", help="a table for reports")
     output.add_argument("--github", action="store_true", help="GitHub Actions annotations")
     args = parser.parse_args(argv)
@@ -301,6 +321,11 @@ def main(argv=None):
         results = [r for r in results if r["status"] != "ok"]
     if args.json:
         print(json.dumps(results, indent=2))
+    elif args.ics:
+        # The calendar format wants CR LF, which Windows must not double.
+        if hasattr(sys.stdout, "reconfigure"):
+            sys.stdout.reconfigure(newline="")
+        sys.stdout.write(calendar(results, time.strftime("%Y%m%dT%H%M%SZ", time.gmtime())))
     elif args.csv:
         write_csv(["host", "status", "days_left", "detail"],
                   [(r["target"], r["status"], r["days_left"], r["detail"]) for r in results])
