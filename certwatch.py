@@ -264,6 +264,19 @@ def calendar(results, stamp):
     return "\r\n".join(lines + ["END:VCALENDAR"]) + "\r\n"
 
 
+def metrics(results):
+    """The results for Prometheus, such as through node_exporter's textfile collector."""
+    def label(text):
+        return text.replace("\\", "\\\\").replace('"', '\\"').replace("\n", " ")
+
+    lines = ["# TYPE certwatch_ok gauge"]
+    lines += [f'certwatch_ok{{host="{label(r["target"])}"}} {int(r["status"] == "ok")}' for r in results]
+    lines.append("# TYPE certwatch_days_left gauge")
+    lines += [f'certwatch_days_left{{host="{label(r["target"])}"}} {r["days_left"]}'
+              for r in results if r["days_left"] is not None]
+    return "\n".join(lines)
+
+
 def write_csv(header, rows):
     writer = csv.writer(sys.stdout, lineterminator="\n")
     writer.writerow(header)
@@ -286,6 +299,7 @@ def main(argv=None):
     output = parser.add_mutually_exclusive_group()
     output.add_argument("--json", action="store_true")
     output.add_argument("--csv", action="store_true", help="for spreadsheets")
+    output.add_argument("--prometheus", action="store_true", help="metrics for monitoring")
     output.add_argument("--ics", action="store_true", help="expiry dates to put in a calendar")
     output.add_argument("--markdown", action="store_true", help="a table for reports")
     output.add_argument("--github", action="store_true", help="GitHub Actions annotations")
@@ -326,6 +340,8 @@ def main(argv=None):
         if hasattr(sys.stdout, "reconfigure"):
             sys.stdout.reconfigure(newline="")
         sys.stdout.write(calendar(results, time.strftime("%Y%m%dT%H%M%SZ", time.gmtime())))
+    elif args.prometheus:
+        print(metrics(results))
     elif args.csv:
         write_csv(["host", "status", "days_left", "detail"],
                   [(r["target"], r["status"], r["days_left"], r["detail"]) for r in results])
