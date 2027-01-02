@@ -13,9 +13,10 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 
 __version__ = "0.1.1"
-# Scheme to default port. smtp://, imap://, pop3:// and postgres:// upgrade to TLS, the rest start in it.
+# Scheme to default port. smtp://, imap://, pop3://, ftp:// and postgres:// upgrade to TLS, the rest
+# start in it.
 PORTS = {"https": 443, "http": 443, "smtp": 587, "imap": 143, "pop3": 110,
-         "smtps": 465, "imaps": 993, "pop3s": 995, "ldaps": 636, "ftps": 990,
+         "smtps": 465, "imaps": 993, "pop3s": 995, "ldaps": 636, "ftps": 990, "ftp": 21,
          "postgres": 5432, "postgresql": 5432}
 
 
@@ -94,6 +95,25 @@ def starttls_pop3(sock):
         reply()
 
 
+def starttls_ftp(sock):
+    """Ask an FTP server to switch this connection to TLS."""
+    with sock.makefile("rb") as reader:
+        def reply(expected):
+            first = reader.readline(1000)
+            if not first:
+                raise OSError("the FTP server closed the connection")
+            line = first
+            # A longer answer starts with "220-" and ends with a "220 " line.
+            while first[3:4] == b"-" and line and not line.startswith(first[:3] + b" "):
+                line = reader.readline(1000)
+            if not first.startswith(expected) or not line:
+                raise OSError(f"FTP server said {first.decode('ascii', 'replace').strip()!r}")
+
+        reply(b"220")
+        sock.sendall(b"AUTH TLS\r\n")
+        reply(b"234")
+
+
 def starttls_postgres(sock):
     """Send PostgreSQL's SSLRequest; the server answers with one letter, S for yes."""
     sock.sendall(struct.pack("!II", 8, 80877103))
@@ -144,14 +164,16 @@ def probe(target: str, warn_days: int, timeout: float = 10, context=None, now=No
         host, port = split(target)
         context = context or ssl.create_default_context()
         with socket.create_connection((address or host, port), timeout=timeout) as raw:
-            # Ports 465, 993 and 995 talk TLS from the first byte, whatever the address says.
-            upgrade = port not in (465, 993, 995)
+            # Ports 465, 990, 993 and 995 talk TLS from the first byte, whatever the address says.
+            upgrade = port not in (465, 990, 993, 995)
             if upgrade and target.strip().lower().startswith("smtp://"):
                 starttls(raw)
             elif upgrade and target.strip().lower().startswith("imap://"):
                 starttls_imap(raw)
             elif upgrade and target.strip().lower().startswith("pop3://"):
                 starttls_pop3(raw)
+            elif upgrade and target.strip().lower().startswith("ftp://"):
+                starttls_ftp(raw)
             elif target.strip().lower().startswith(("postgres://", "postgresql://")):
                 starttls_postgres(raw)
             with context.wrap_socket(raw, server_hostname=host.rstrip(".")) as tls:

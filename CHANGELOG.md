@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `ftp://host` checks an FTP server that switches to TLS with `AUTH TLS` (port 21).
 - `pop3://host` checks a mail server that switches to TLS with STLS (port 110).
 - A port without TLS, and a mail server that hangs up, are described in plain words.
 - Redirected output on Windows no longer crashes on names with letters outside its codepage.

@@ -51,6 +51,8 @@ certwatch imap://mail.example.com smtp://mail.example.com --retries 2
 
 `pop3://mail.example.com` does the same for POP3.
 
+`ftp://files.example.com` does the same for an FTP server that offers TLS (`AUTH TLS`, port 21).
+
 ## Quiet runs
 
 `--only-problems` prints nothing when every certificate is fine, which suits a daily job.
